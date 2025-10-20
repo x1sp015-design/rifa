@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rifa Xbox One | ou R$800 no PIX</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #1f1c2c, #928DAB);
+      color: white;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+    h1 { font-size: 2rem; margin-bottom: 0.5em; }
+    p { color: #ddd; }
+    .valor {
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #00ff88;
+      margin-top: -10px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 8px;
+      justify-content: center;
+      margin: 20px auto;
+      max-width: 600px;
+    }
+    .numero {
+      background: #333;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .numero:hover { background: #555; }
+    .selecionado { border: 2px solid #00ff88; }
+    .ocupado { background: #b22222; cursor: not-allowed; }
+    form {
+      background: rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 20px;
+      display: inline-block;
+      margin-top: 20px;
+    }
+    input {
+      padding: 8px;
+      margin: 8px;
+      border-radius: 6px;
+      border: none;
+      width: 80%;
+    }
+    button {
+      background: #00ff88;
+      border: none;
+      color: #000;
+      font-weight: bold;
+      padding: 10px 20px;
+      margin-top: 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: #00cc70;
+    }
+    #mensagemPix {
+      display: none;
+      margin-top: 20px;
+      background: rgba(255,255,255,0.2);
+      padding: 15px;
+      border-radius: 10px;
+      font-size: 1.1rem;
+      color: #00ff88;
+    }
+    #adminPanel {
+      display: none;
+      margin-top: 30px;
+      background: rgba(255,255,255,0.1);
+      padding: 15px;
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      color: white;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    table, th, td {
+      border: 1px solid #999;
+      padding: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎮 Rifa Xbox One ou R$800 no PIX</h1>
+  <p class="valor">💰 Valor: R$15,00 por número</p>
+  <p>Sorteio realizado após a venda de todos os números.</p>
+  <div id="grade" class="grid"></div>
+  <form id="formRifa">
+    <h3>🧾 Preencha seus dados</h3>
+    <input type="text" id="nome" placeholder="Nome completo" required /><br />
+    <input type="text" id="cpf" placeholder="CPF" required /><br />
+    <input type="text" id="telefone" placeholder="Telefone" required /><br />
+    <input type="hidden" id="numeroEscolhido" />
+    <button type="submit">Reservar Número</button>
+  </form>
+  <div id="mensagemPix">✅ Número reservado com sucesso! Redirecionando para o PIX...</div>
+  <hr />
+  <h3>🔑 Painel Admin</h3>
+  <input type="password" id="adminSenha" placeholder="Senha do admin" />
+  <button onclick="loginAdmin()">Entrar</button>
+  <div id="adminPanel">
+    <h3>Participantes</h3>
+    <table id="tabelaParticipantes">
+      <thead><tr><th>Nome</th><th>CPF</th><th>Telefone</th><th>Número</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <script>
+    const SUPABASE_URL = 'https://pxiayhbhfhhecodifeil.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4aWF5aGJoZmhoZWNvZGlmZWlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA2Mjk3NTAsImV4cCI6MjA3NjIwNTc1MH0.5Z3fH3v0IIsGpsKpZqAvnuCtLD2JSjPHJdF0ORGoOes';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const grade = document.getElementById('grade');
+    const form = document.getElementById('formRifa');
+    const numeroEscolhido = document.getElementById('numeroEscolhido');
+    const mensagemPix = document.getElementById('mensagemPix');
+    let selecionado = null;
+    const totalNumeros = 100;
+    async function carregarGrade() {
+      grade.innerHTML = '';
+      const { data, error } = await supabase.from('participantes').select('numero');
+      const ocupados = data ? data.map(p => p.numero) : [];
+      for (let i = 1; i <= totalNumeros; i++) {
+        const btn = document.createElement('div');
+        btn.classList.add('numero');
+        btn.textContent = i;
+        if (ocupados.includes(i)) {
+          btn.classList.add('ocupado');
+        } else {
+          btn.onclick = () => selecionarNumero(i, btn);
+        }
+        grade.appendChild(btn);
+      }
+    }
+    function selecionarNumero(num, el) {
+      document.querySelectorAll('.numero').forEach(e => e.classList.remove('selecionado'));
+      el.classList.add('selecionado');
+      selecionado = num;
+      numeroEscolhido.value = num;
+    }
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selecionado) return alert('Selecione um número antes!');
+      const participante = {
+        nome: document.getElementById('nome').value,
+        cpf: document.getElementById('cpf').value,
+        telefone: document.getElementById('telefone').value,
+        numero: selecionado
+      };
+      const { error } = await supabase.from('participantes').insert([participante]);
+      if (error) {
+        alert('Erro ao registrar: ' + error.message);
+      } else {
+        form.style.display = 'none';
+        mensagemPix.style.display = 'block';
+        setTimeout(() => {
+          window.location.href = 'https://invoice.infinitepay.io/plans/paladio/1csHpkAhBf';
+        }, 2000);
+      }
+    });
+    async function loginAdmin() {
+      const senha = document.getElementById('adminSenha').value;
+      if (senha !== 'Cruz2122@') return alert('Senha incorreta!');
+      document.getElementById('adminPanel').style.display = 'block';
+      carregarParticipantes();
+    }
+    async function carregarParticipantes() {
+      const { data, error } = await supabase.from('participantes').select('*');
+      const tbody = document.querySelector('#tabelaParticipantes tbody');
+      tbody.innerHTML = '';
+      data?.forEach(p => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${p.nome}</td>
+            <td>${p.cpf}</td>
+            <td>${p.telefone}</td>
+            <td>${p.numero}</td>
+          </tr>`;
+      });
+    }
+    carregarGrade();
+  </script>
+</body>
+</html>
